@@ -1,5 +1,8 @@
 import io
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -71,6 +74,29 @@ class MatrixTests(unittest.TestCase):
                 code, out, err = run_cli(BASE + ["--json"], data)
                 self.assertEqual((code, out), (2, ""))
                 self.assertIn("error:", err)
+
+    def test_unicode_site_on_redirected_output(self):
+        # Redirecting stdout to a file can select a legacy Windows code page.
+        script = Path(__file__).with_name("wp_matrix.py")
+        site = "لاہور"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "sites.csv")
+            path.write_text(f"site,wordpress,php\n{site},6.4,8.1\nshop,6.6,8.2\n", encoding="utf-8")
+            for encoding in ("utf-8", "cp1252", "ascii"):
+                for gate in (False, True):
+                    with self.subTest(encoding=encoding, gate=gate):
+                        args = [sys.executable, str(script), "--csv", str(path), *BASE]
+                        if gate:
+                            args.append("--fail-on-loss")
+                        result = subprocess.run(
+                            args, capture_output=True, timeout=15,
+                            env=dict(os.environ, PYTHONIOENCODING=encoding),
+                        )
+                        self.assertEqual(result.stderr, b"")
+                        self.assertEqual(result.returncode, int(gate))
+                        label = site.encode(encoding, errors="backslashreplace")
+                        self.assertIn(b"LOST   " + label, result.stdout)
+                        self.assertIn(b"KEPT   shop", result.stdout)
 
     def test_invalid_requirement(self):
         for value in ("6", "latest", "8.1-beta", "8.2.1.0", "8..1"):
