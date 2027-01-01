@@ -120,4 +120,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    # Keep redirected reports complete on consoles that cannot encode a site name.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
     sys.exit(main())
