@@ -1,0 +1,10 @@
+# Local site inventories and comparison reports can contain customer data.
+*.csv
+*.json
+
+# Local Python environments and test artifacts.
+__pycache__/
+*.py[cod]
+.venv/
+.coverage
+.pytest_cache/
