@@ -8,6 +8,7 @@ import re
 import sys
 from collections import Counter
 from pathlib import Path
+from unicodedata import normalize
 
 DEMO = """site,wordpress,php
 store,6.6,8.2
@@ -40,9 +41,11 @@ def inventory(stream):
             raise ValueError(f"line {reader.line_num}: expected three fields")
         record = dict(zip(header, (cell.strip() for cell in row)))
         site = record["site"]
-        if not site or not site.isprintable() or site.casefold() in seen:
+        # Canonical caseless matching applies only to the key, never to the report.
+        key = normalize("NFD", normalize("NFD", site).casefold())
+        if not site or not site.isprintable() or key in seen:
             raise ValueError(f"line {reader.line_num}: site must be printable, unique and nonempty")
-        seen.add(site.casefold())
+        seen.add(key)
         for field in FIELDS[1:]:
             try:
                 version(record[field])
