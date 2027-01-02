@@ -75,6 +75,22 @@ class MatrixTests(unittest.TestCase):
                 self.assertEqual((code, out), (2, ""))
                 self.assertIn("error:", err)
 
+    def test_equivalent_aliases_are_rejected_before_reporting(self):
+        for first, second in (("Café", "CAFE\u0301"), ("CAFE\u0301", "Café")):
+            data = f"site,wordpress,php\n{first},6.4,8.1\n{second},6.6,8.3\n"
+            for flags in ([], ["--json", "--fail-on-loss"]):
+                with self.subTest(first=first, flags=flags):
+                    code, out, err = run_cli(BASE + flags, data)
+                    self.assertEqual((code, out), (2, ""))
+                    self.assertIn("line 3: site must be printable, unique and nonempty", err)
+
+    def test_distinct_accents_and_original_spelling_are_preserved(self):
+        data = "site,wordpress,php\nCafe,6.4,8.1\nCAFE\u0301,6.6,8.3\n"
+        code, out, err = run_cli(BASE + ["--json", "--fail-on-loss"], data)
+        self.assertEqual((code, err), (1, ""))
+        sites = json.loads(out)["sites"]
+        self.assertEqual([s["site"] for s in sites], ["Cafe", "CAFE\u0301"])
+
     def test_unicode_site_on_redirected_output(self):
         # Redirecting stdout to a file can select a legacy Windows code page.
         script = Path(__file__).with_name("wp_matrix.py")
